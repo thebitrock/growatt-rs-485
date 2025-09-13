@@ -28,7 +28,7 @@ process.on("unhandledRejection", (reason) => {
   process.exit(1);
 });
 
-// флаг логирования state в консоль
+// flag for logging state to console
 const LOG_STATE = process.env.LOG_STATE === "1";
 
 const decimals = buildDecimals(CFG.decimalsJson);
@@ -83,33 +83,33 @@ async function main() {
 
       const R = await readMergedOnce();
 
-      // Разовый дамп индексов
+      // One-time dump of indexes
       dumpIndexesOnce(R);
 
-      // Извлечь метрики (краткие ключи)
+      // Extract metrics (short keys)
       const metrics = extractMetrics(R, metricMap);
 
-      // Округление для всех числовых значений
+      // Rounding for all numeric values
       const rounded: any = {};
       for (const [k, v] of Object.entries(metrics)) {
         rounded[k] = typeof v === "number" ? roundBy(k, v, decimals) : v;
       }
 
-      // Человеческие имена
+      // Human-readable names
       const pretty = buildPrettyObject(rounded);
 
-      // Консольный лог
+      // Console log
       if (LOG_STATE) {
         console.log({ ts: new Date().toISOString(), ...pretty });
       }
 
-      // Публикация (как раньше) — по коротким ключам:
+      // Publication (as before) — with short keys:
       publishAllRawAndMetrics(R, rounded, decimals, note);
 
-      // Дополнительно — публикуем state_pretty с полными именами
+      // Additionally — publish state_pretty with full names
       publishStatePretty({ ts: new Date().toISOString(), ...pretty }, note);
 
-      // CSV лог (с полными именами — удобнее читать)
+      // CSV log (with full names — easier to read)
       if (CFG.csvPath) {
         csvAppend({ ts: new Date().toISOString(), ...pretty });
       }

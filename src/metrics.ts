@@ -1,4 +1,4 @@
-import { MetricSpec, NumericDict } from "./types.js";
+import { MetricSpec, NumericDict, MetricsDict } from "./types.js";
 import { u32, i32 } from "./utils.js";
 
 function sanitizeU16(v: number): number {
@@ -15,21 +15,21 @@ function fmtFwDsp(raw: number | undefined): string | undefined {
   return `${A}.${String(BC).padStart(2, "0")}.${String(DE).padStart(2, "0")}`;
 }
 
-/** ====== ЭСТИМАТОР ДЛЯ PV2 (энергия) ======
- * В прошивках SPF6000 ES часто нет раздельных счётчиков PV2,
- * поэтому интегрируем PV2 мощность во времени и публикуем оценку в Wh.
+/** ====== PV2 ENERGY ESTIMATOR ======
+ * In SPF6000 ES firmware, separate PV2 counters are often missing,
+ * so we integrate PV2 power over time and publish an estimate in Wh.
  */
 let lastTsMs: number | null = null;
 let pv2TodayWh_est = 0;   // Wh
 let pv2TotalWh_est = 0;   // Wh
 
 function integWh(powerW: number, dtSec: number): number {
-  // Wh = W * (сек / 3600)
+  // Wh = W * (seconds / 3600)
   return (powerW * dtSec) / 3600;
 }
 
-export function extractMetrics(R: number[], metricMap: MetricSpec[]): NumericDict {
-  const out: NumericDict = {};
+export function extractMetrics(R: number[], metricMap: MetricSpec[]): MetricsDict {
+  const out: MetricsDict = {};
   for (const m of metricMap) {
     try {
       if (m.kind === "u16") {
@@ -73,47 +73,47 @@ export function extractMetrics(R: number[], metricMap: MetricSpec[]): NumericDic
   const battW = Number(out.battW ?? out["metrics/battW"]);     // +discharge / -charge
   if (!isNaN(battW) && !isNaN(battV) && battV > 0) out.battA = battW / battV;
 
-  // Натуральные (из регистров) энергии в kWh
+  // Native (from registers) energies in kWh
   const pv1Today = Number(out.pv1TodayKWh ?? out["energy/pv1TodayKWh"]);
   const pv2Today = Number(out.pv2TodayKWh ?? out["energy/pv2TodayKWh"]);
   const pv1Total = Number(out.pv1TotalKWh ?? out["energy/pv1TotalKWh"]);
   const pv2Total = Number(out.pv2TotalKWh ?? out["energy/pv2TotalKWh"]);
 
-  // Интеграция PV2 в Wh, если "нативные" PV2 энергии отсутствуют
+  // PV2 integration in Wh, if "native" PV2 energies are missing
   const now = Date.now();
   const dtSec = lastTsMs == null ? 0 : Math.max(0, (now - lastTsMs) / 1000);
   lastTsMs = now;
 
   const pv2NativeMissing = Number.isNaN(pv2Today) || pv2Today === 0;
-  if (pv2NativeMissing && !Number.isNaN(pv2W) && pv2W > 10) { // порог шума ~10W
+  if (pv2NativeMissing && !Number.isNaN(pv2W) && pv2W > 10) { // noise threshold ~10W
     const incWh = integWh(pv2W, dtSec);
     pv2TodayWh_est += incWh;
     pv2TotalWh_est += incWh;
   }
 
-  // Суммарные энергии из "нативных" регистров
-  // (индивидуальные pv1*/pv2* метрики не публикуем — избегаем дублирования/нулей)
+  // Total energies from "native" registers
+  // (individual pv1*/pv2* metrics not published — avoid duplication/zeros)
   const sumToday = (isNaN(pv1Today) ? 0 : pv1Today) + (isNaN(pv2Today) ? 0 : pv2Today);
   const sumTotal = (isNaN(pv1Total) ? 0 : pv1Total) + (isNaN(pv2Total) ? 0 : pv2Total);
 
   out.pvTodayKWh = sumToday;
   out.pvTotalKWh = sumTotal;
 
-  // Если PV2 отсутствует — публикуем Wh-оценку и корректируем сумму на её долю (кВт⋅ч)
+  // If PV2 is missing — publish Wh estimate and adjust sum with its share (kWh)
   if (pv2NativeMissing) {
     out.pv2TodayWh_est = pv2TodayWh_est;
     out.pv2TotalWh_est = pv2TotalWh_est;
 
     out.pvTodayKWh += pv2TodayWh_est / 1000;
-    out.pvTotalKWh += pv2TotalWh_est / 1000;  
+    out.pvTotalKWh += pv2TotalWh_est / 1000;
   }
 
-  // Человекочитаемая версия DSP
+  // Human-readable DSP version
   const raw = Number(out.fwDspVerRaw ?? out["info/fwDspVerRaw"]);
   const ver = fmtFwDsp(Number.isNaN(raw) ? undefined : raw);
   if (ver) out.fwDspVersion = ver;
 
-  // Удаляем "лишние" поля, если они случайно попали в out из карты
+  // Remove "extra" fields if they accidentally got into out from the map
   delete (out as any).pv1TodayKWh;
   delete (out as any).pv1TotalKWh;
   delete (out as any).pv2TodayKWh;

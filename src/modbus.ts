@@ -31,7 +31,7 @@ export async function readMergedOnce(): Promise<number[]> {
     const [start, count] = CFG.readRanges[i];
     const res = await modbus.readInputRegisters(start, count);
     parts.push(res.data);
-    if (i < CFG.readRanges.length - 1) await sleep(1000); // ≥ 1s между блоками
+    if (i < CFG.readRanges.length - 1) await sleep(1000); // ≥ 1s between blocks
   }
   const maxEnd = Math.max(...CFG.readRanges.map(([s, c]) => s + c));
   const merged = new Array<number>(maxEnd).fill(0);

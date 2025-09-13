@@ -8,32 +8,32 @@ export function i32(hi: number, lo: number) {
   return u > 0x7fffffff ? u - 0x100000000 : u;
 }
 
-/** Дефолтные правила округления для метрик.
- * По умолчанию — 2 знака после запятой.
- * W/VA/проценты — целые; kWh — 2; оценки в Wh — целые.
+/** Default rounding rules for metrics.
+ * Default — 2 decimal places.
+ * W/VA/percentages — integers; kWh — 2; Wh estimates — integers.
  */
 const DEFAULT_DECIMALS: DecimalsDict = {
   // Watts / VA
   pv1W: 0, pv2W: 0, pvW: 0, outW: 0, gridW: 0, gridImportW: 0, gridExportW: 0, battW: 0, acChrW: 0,
   outVA: 0, gridVA: 0, acChrVA: 0,
 
-  // Токи и производные
+  // Currents and derivatives
   pv1A_est: 2, pv2A_est: 2, battA: 2, totalChgA: 2, totalDischgA: 2, acChrBattA: 2, paraChgA: 2,
 
-  // Напряжения / частоты
+  // Voltages / frequencies
   pv1V: 2, pv2V: 2, battV: 2, busV: 2, battPortV: 2, battBusV: 2,
   gridV: 2, acOutV: 2, outDCV: 2, gridFreq: 2, acFreq: 2,
 
-  // Температуры / проценты
+  // Temperatures / percentages
   tempInvC: 2, tempDcDcC: 2, buck2NTC: 2, loadPct: 2, invFanPct: 0, mpptFanPct: 0, soc: 0,
 
-  // Энергии (kWh)
+  // Energies (kWh)
   pvTodayKWh: 2, pvTotalKWh: 2,
   acChargeTodayKWh: 2, acChargeTotalKWh: 2,
   battDischgTodayKWh: 2, battDischgTotalKWh: 2,
   acDischgTodayKWh: 2, acDischgTotalKWh: 2,
 
-  // Оценки PV2 в Wh
+  // PV2 estimates in Wh
   pv2TodayWh_est: 0, pv2TotalWh_est: 0,
 };
 
@@ -50,12 +50,12 @@ export function buildDecimals(overrideJson?: string): DecimalsDict {
 
 export function roundBy(key: string, v: number | undefined, decimals: DecimalsDict) {
   if (v === undefined || v === null || Number.isNaN(v)) return v as any;
-  const d = decimals[key] ?? 2; // по умолчанию не более 2 знаков
+  const d = decimals[key] ?? 2; // default no more than 2 decimal places
   const p = Math.pow(10, d);
   return Math.round(v * p) / p;
 }
 
-/** Отображаемые «человеческие» имена метрик для state_pretty/лога. */
+/** Display "human-readable" metric names for state_pretty/log. */
 const PRETTY_NAME_MAP: Record<string, string> = {
   // PV
   pv1V: "pv1_voltage_V",
@@ -128,7 +128,7 @@ const PRETTY_NAME_MAP: Record<string, string> = {
   fwDspVerRaw: "dsp_firmware_version_raw",
   fwDspVersion: "dsp_firmware_version",
 
-  // Ранее пропущенный ключ:
+  // Previously missed key:
   invA: "inverter_current_A",
 };
 

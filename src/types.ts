@@ -10,4 +10,6 @@ export type ReadRange = [start: number, count: number];
 
 export type NumericDict = Record<string, number>;
 
+export type MetricsDict = Record<string, number | string>;
+
 export interface DecimalsDict { [k: string]: number; }

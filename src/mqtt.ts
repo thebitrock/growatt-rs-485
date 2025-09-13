@@ -1,12 +1,13 @@
 // src/mqtt.js
-import mqtt from "mqtt";
+import mqtt, { MqttClient } from "mqtt";
 import { CFG } from "./config.js";
 import { prettyKeyName } from "./utils.js";
+import { MetricsDict } from "./types.js";
 
-let client = null;
+let client: MqttClient | null = null;
 
 function resolveMqttUrl() {
-  // приоритет: CFG.mqtt.url -> ENV -> явный localhost-заглушка
+  // priority: CFG.mqtt.url -> ENV -> explicit localhost fallback
   return CFG?.mqtt?.url || process.env.MQTT_URL || "mqtt://127.0.0.1:1883";
 }
 
@@ -15,13 +16,13 @@ export function connectMQTT() {
 
   const url = resolveMqttUrl();
   const opts = {
-    // разумные дефолты переподключения
+    // reasonable reconnection defaults
     reconnectPeriod: 3000,
     connectTimeout: 10_000,
     clean: true,
-    // не шумим keepalive'ом слишком часто
+    // don't spam with keepalive too often
     keepalive: 30,
-    // добавляем учетные данные из конфига
+    // add credentials from config
     ...(CFG.mqtt.username && { username: CFG.mqtt.username }),
     ...(CFG.mqtt.password && { password: CFG.mqtt.password }),
   };
@@ -34,12 +35,12 @@ export function connectMQTT() {
   });
 
   client.on("reconnect", () => {
-    // короткий информативный лог без спама
+    // short informative log without spam
     console.log("MQTT reconnecting...");
   });
 
   client.on("error", (e) => {
-    // AggregateError в node:net при попытке к ::1 и 127.0.0.1
+    // AggregateError in node:net when trying ::1 and 127.0.0.1
     const msg = e?.message || e;
     console.error("MQTT error:", msg);
   });
@@ -49,13 +50,13 @@ export function connectMQTT() {
   });
 }
 
-function pub(topic, payload, opts) {
+function pub(topic: string, payload: string, opts?: any): void {
   if (!client) return;
   client.publish(topic, payload, { qos: 0, retain: false, ...(opts || {}) });
 }
 
-export function publishAllRawAndMetrics(R, metrics, decimals, note) {
-  // Публикация «сырых» регистров
+export function publishAllRawAndMetrics(R: number[], metrics: MetricsDict, decimals: any, note?: string): void {
+  // Publishing "raw" registers
   try {
     const rawTopic = `${CFG.mqtt.base}/raw/input_regs`;
     const raw = {
@@ -67,7 +68,7 @@ export function publishAllRawAndMetrics(R, metrics, decimals, note) {
     pub(rawTopic, JSON.stringify(raw), {});
   } catch { }
 
-  // Индивидуальные метрики и агрегаты (полные описательные ключи)
+  // Individual metrics and aggregates (full descriptive keys)
   try {
     for (const [k, v] of Object.entries(metrics)) {
       if (typeof v === "number") {
@@ -77,7 +78,7 @@ export function publishAllRawAndMetrics(R, metrics, decimals, note) {
     }
   } catch { }
 
-  // Сводный state (короткие ключи — как раньше)
+  // Summary state (short keys — as before)
   try {
     const stateTopic = `${CFG.mqtt.base}/state`;
     const state = { ts: new Date().toISOString(), ...metrics, note };
@@ -85,8 +86,8 @@ export function publishAllRawAndMetrics(R, metrics, decimals, note) {
   } catch { }
 }
 
-// Новый: state с «человеческими» именами ключей
-export function publishStatePretty(statePretty, note) {
+// New: state with "human-readable" key names
+export function publishStatePretty(statePretty: MetricsDict, note?: string): void {
   try {
     const topic = `${CFG.mqtt.base}/state_pretty`;
     const payload = { ...statePretty, note };

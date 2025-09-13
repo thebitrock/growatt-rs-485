@@ -2,7 +2,7 @@ import fs from "node:fs";
 import YAML from "yaml";
 import { MetricSpec } from "./types.js";
 
-// минимальный builtin (остальное — в YAML)
+// minimal builtin (rest in YAML)
 const builtinMap: MetricSpec[] = [
   { kind: "u32", regHi: 3, regLo: 4, scale: 0.1, topic: "metrics/pv1W", name: "pv1W" },
   { kind: "u32", regHi: 5, regLo: 6, scale: 0.1, topic: "metrics/pv2W", name: "pv2W" },
@@ -36,10 +36,10 @@ export function loadMetricMap(mapYamlPath?: string): MetricSpec[] {
     if (Array.isArray(parsed)) {
       return parsed.filter(Boolean) as MetricSpec[];
     }
-    console.warn("MAP_YAML: не массив, использую встроенную карту");
+    console.warn("MAP_YAML: not an array, using builtin map");
     return builtinMap;
   } catch (e: any) {
-    console.warn("Не удалось прочитать MAP_YAML:", e?.message ?? e);
+    console.warn("Failed to read MAP_YAML:", e?.message ?? e);
     return builtinMap;
   }
 }
