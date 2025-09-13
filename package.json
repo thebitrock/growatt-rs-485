@@ -1,0 +1,25 @@
+{
+  "name": "growatt-agent",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "modbus-serial": "^8.0.21-no-serial-port",
+    "mqtt": "^5.4.0",
+    "serialport": "^13.0.0",
+    "yaml": "^2.5.1"
+  },
+  "devDependencies": {
+    "ts-node": "^10.9.2",
+    "tsx": "^4.20.5",
+    "typescript": "^5.6.2"
+  },
+  "scripts": {
+    "start": "tsx --env-file=.env src/index.ts",
+    "start:log": "LOG_STATE=1 tsx --env-file=.env src/index.ts",
+    "dev": "tsx --env-file=.env watch src/index.ts",
+    "test": "node --import ./register-ts-node.mjs --test",
+    "dev:trace": "NODE_OPTIONS='--trace-uncaught --trace-warnings' tsx --env-file=.env src/index.ts"
+  }
+}
